@@ -1,0 +1,62 @@
+# Changelog
+
+## 0.1.0
+
+First public Hex release of `rex_ex`, consolidating the verified Elixir/OTP SDK
+for Rex API revisions 30 and 31 over local Unix sockets.
+
+### Core client & protocol
+- Direct HTTP/1.1 WebSocket transport (`Mint` + `Mint.WebSocket`) over local
+  Unix-domain sockets with revision 30 and 31 negotiation and native catalog
+  introspection (`RexEx`, `RexEx.Server`, `RexEx.Capabilities`, `RexEx.Endpoint`).
+- Caller-owned OTP supervisor per client with single monotonic deadlines across
+  admission, mailbox wait, transport send, and server reply.
+- Bounded request admission (`:max_pending`, `:max_queued`), explicit error
+  outcomes (`:not_sent`, `:outcome_unknown`, `:server_replied`), and strict
+  no-replay semantics for ambiguous mutations (`RexEx.Error`).
+- Target scoping to originating client and control epoch (`RexEx.Target`) and
+  raw RPC escape hatches (`RexEx.call/4`, `RexEx.Blocks.call_method/4`).
+- Optional asynchronous Telemetry integration and bounded resource statistics
+  (`RexEx.stats/1`).
+
+### Composable workflows, workspaces, terminals & events
+- `RexEx.Exec`: direct command execution (`shell: "none"`,
+  `exit_on_completion: false`) with exit status, monotonic deadlines, bounded
+  output snapshots with explicit truncation flags, Ctrl+C interrupt,
+  cancellation, and bounded teardown with explicit cleanup status reporting.
+- `RexEx.Workspace`: composable session handle with `open/2`, bracketed
+  `with_session/3`, `split/4`, `new_window/3`, `focus/2`, `events/2`, and
+  `close/1`.
+- `RexEx.Events` and `RexEx.Event`: typed control event decoding without
+  dynamic atoms, bounded acknowledged subscriptions with snapshot watermarks,
+  and lazy acknowledged `RexEx.Events.stream/2` with explicit `{:gap, error}`
+  signaling on loss.
+- `RexEx.ProgramStatus`: typed OSC 7501 Program Status record decoding and
+  pure event reducer (`apply_event/2`).
+- `RexEx.Sessions`, `RexEx.Windows`, `RexEx.Blocks`, `RexEx.Layers`,
+  `RexEx.Layout`, `RexEx.Targets`, `RexEx.Clients`, `RexEx.Hosts`, and
+  `RexEx.Terminals` (input, paste, physical keys, interrupt, snapshots, blob
+  reads, output/exit waits, process metadata, and resume records).
+
+### Linux infrastructure & experimental features
+- `RexEx.Fleet`: supervised multi-client ownership under explicit binary
+  aliases.
+- `RexEx.Forwards`: owned IPv4 loopback TCP forwarding through native Rex
+  tunnel blocks with half-close and cancellation cleanup.
+- `RexEx.Files`: bounded single-file downloads with optional digest checks and
+  Linux atomic no-overwrite publication (macOS publication deferred pending
+  verified Darwin ACL policy).
+- Experimental (explicitly labeled): raw terminal byte streaming
+  (`RexEx.Terminals.subscribe_stream/3`, `stream/3`), opt-in control/data
+  resumption (`resume: true`), and caller-managed local Unix bridge identity
+  checks (`RexEx.Endpoint.bridge/2`).
+
+### Schema tooling, conformance & documentation
+- Pinned structural manifests for revisions 30 and 31 with deterministic
+  offline binding generation (`RexEx.Schema`, `RexEx.Generated.Revision30`,
+  `RexEx.Generated.Revision31`) and read-only upstream schema monitoring.
+- Reusable offline Unix WebSocket conformance server, property/fuzz, overload,
+  redaction, and server-restart test suites, plus opt-in live tests and
+  runnable examples.
+- Documented API stability boundaries (`docs/api-boundaries.md`), compatibility
+  matrix (`docs/compatibility.md`), and HexDocs module groupings.

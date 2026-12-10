@@ -1,0 +1,78 @@
+name: Schema Monitor
+
+on:
+  workflow_dispatch:
+    inputs:
+      rex_archive_url:
+        description: "Optional pinned Linux x86_64 Rex tarball URL for read-only discovery"
+        required: false
+        type: string
+      rex_archive_sha256:
+        description: "Required SHA-256 hex digest when rex_archive_url is provided"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.20.2"
+          otp-version: "29.0.4"
+      - run: mix deps.get
+      - run: mix compile --warnings-as-errors
+      - run: mix rex.gen --check
+      - name: Capture and diff upstream Rex schemas (read-only)
+        if: ${{ inputs.rex_archive_url != '' }}
+        env:
+          REX_URL: ${{ inputs.rex_archive_url }}
+          REX_SHA256: ${{ inputs.rex_archive_sha256 }}
+        run: |
+          set -euo pipefail
+          test -n "$REX_SHA256"
+          work=$(mktemp -d)
+          rex_pid=""
+          cleanup() {
+            if [ -n "$rex_pid" ]; then kill "$rex_pid" 2>/dev/null || true; fi
+            rm -rf "$work"
+          }
+          trap cleanup EXIT
+
+          curl -fsSL "$REX_URL" -o "$work/rex.tar.gz"
+          echo "$REX_SHA256  $work/rex.tar.gz" | sha256sum -c -
+          mkdir -p "$work/bin" "$work/runtime"
+          tar -xzf "$work/rex.tar.gz" -C "$work/bin"
+          rex_bin=$(find "$work/bin" -type f -name rex | head -n 1)
+          test -x "$rex_bin"
+          touch "$work/init.lua"
+
+          env XDG_RUNTIME_DIR="$work/runtime" XDG_CONFIG_HOME="$work/config" \
+              XDG_STATE_HOME="$work/xdg-state" XDG_DATA_HOME="$work/data" \
+              XDG_CACHE_HOME="$work/cache" \
+              "$rex_bin" server run --listen "unix://$work/rex.sock" \
+              --state-dir "$work/state" --config "$work/init.lua" \
+              --restore=false --exit-empty=false --tailscale=false >/dev/null 2>&1 &
+          rex_pid=$!
+
+          for _ in $(seq 1 50); do
+            [ -S "$work/rex.sock" ] && break
+            sleep 0.1
+          done
+
+          mkdir -p schema_monitor_report
+          for rev in 30 31; do
+            mix rex.schema.fetch --socket "$work/rex.sock" --revision "$rev" --out "$work/rev-$rev"
+            mix rex.schema.diff --from "$rev" --to "$work/rev-$rev/manifest.json" \
+              > "schema_monitor_report/diff-rev-${rev}.json"
+          done
+      - name: Upload schema diff review artifact
+        if: ${{ inputs.rex_archive_url != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rex-schema-diff-report
+          path: schema_monitor_report/

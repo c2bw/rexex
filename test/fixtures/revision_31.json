@@ -1,0 +1,20 @@
+{
+  "welcome": {
+    "type": "welcome",
+    "protocol": "rex.control.v1",
+    "api_revision": 31,
+    "api_server_revision": 31,
+    "limits": {"max_message_bytes": 1048576}
+  },
+  "version": {
+    "type": "response",
+    "id": "1",
+    "seq": 0,
+    "payload": {
+      "rex_version": "1.0.1",
+      "platform": "linux_amd64",
+      "dirty": false,
+      "api_revision": 31
+    }
+  }
+}
