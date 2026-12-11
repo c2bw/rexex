@@ -1,7 +1,7 @@
 defmodule RexEx.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.1.1"
   @source_url "https://github.com/c2bw/rexex"
 
   def application, do: [mod: {RexEx.Application, []}, extra_applications: [:crypto]]

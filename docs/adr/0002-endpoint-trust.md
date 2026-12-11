@@ -24,9 +24,11 @@ identifies a process incarnation. The SDK epoch identifies one connection.
 The bridge sends one read-only identity query before exposing readiness.
 A missing or mismatching identity, invalid reply, or refused query closes
 the connection and reports an error. RexEx has no fallback to another host,
-listener, or transport. Bridge endpoints disable reconnect-token offers and
-data channels pending verification of remote control/data affinity. Endpoint
-inspection omits paths and identities.
+listener, or transport. Bridge endpoints disable reconnect-token offers by
+default and disable data channels unless the caller explicitly opts in with
+`Endpoint.bridge(path, expected_host_id, data: true)` on a private,
+caller-authenticated Unix bridge socket. Endpoint inspection omits paths and
+identities.
 
 Rex device policy is administered and enforced by Rex. This SDK does not
 change it, enable network listeners, pair devices, or manage credentials.

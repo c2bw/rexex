@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.1
+
+### Added
+- `RexEx.Endpoint.bridge/3` now accepts an opt-in `data: true` option (default
+  `false`, preserving backwards-compatible control-only bridges). Once the
+  mandatory `server.status` host-ID identity check succeeds on the control
+  channel, opt-in data bridges permit `RexEx.Terminals.subscribe_stream/3`,
+  `RexEx.Forwards.open/2`, and `RexEx.Files.download/5` over that same verified
+  caller-managed bridge Unix socket. `resume: true` remains disabled on bridge
+  endpoints.
+- `RexEx.Server.readiness/2` bounded readiness helper combining `await_ready/2`
+  and `server.version/1`.
+
 ## 0.1.0
 
 First public Hex release of `rex_ex`, consolidating the verified Elixir/OTP SDK

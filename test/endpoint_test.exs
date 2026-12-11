@@ -65,6 +65,46 @@ defmodule RexEx.EndpointTest do
     Task.await(peer)
   end
 
+  test "opt-in bridge data: true validates options, verifies host identity, and permits data reservations" do
+    assert {:error, %Error{kind: :invalid_options}} =
+             Endpoint.bridge("/tmp/owned.sock", "owned-host", data: "yes")
+
+    assert {:error, %Error{kind: :invalid_options}} =
+             Endpoint.bridge("/tmp/owned.sock", "owned-host", unknown: true)
+
+    {path, peer} =
+      server("owned-host", fn socket ->
+        {1, bytes} = ControlServer.read_frame(socket)
+        assert %{"method" => "server.version", "id" => id} = JSON.decode!(bytes)
+        reply(socket, id, %{"rex_version" => "fixture", "platform" => "linux", "dirty" => false})
+        assert {8, <<1000::16>>} = ControlServer.read_frame(socket)
+      end)
+
+    assert {:ok, endpoint} = Endpoint.bridge(path, "owned-host", data: true)
+    refute inspect(endpoint) =~ "owned-host"
+    refute inspect(endpoint) =~ path
+
+    assert {:error, %Error{kind: :unsupported_capability, reason: :bridge_resume}} =
+             RexEx.start_link(endpoint: endpoint, resume: true)
+
+    client = start_supervised!({RexEx, endpoint: endpoint, api_revision: 31}, restart: :temporary)
+    assert {:ok, %{"rex_version" => "fixture"}} = RexEx.Server.readiness(client, timeout: 2_000)
+
+    # Data reservations are permitted on data: true bridges (returns the verified socket path)
+    {:ok, _contract, epoch} =
+      RexEx.connection_call(client, :contract, System.monotonic_time(:millisecond) + 5_000)
+
+    assert {:ok, ^path} =
+             RexEx.connection_call(
+               client,
+               {:reserve_download, epoch},
+               System.monotonic_time(:millisecond) + 5_000
+             )
+
+    assert :ok = RexEx.stop(client)
+    Task.await(peer)
+  end
+
   defp server(host_id, scenario) do
     ControlServer.start(fn socket ->
       assert :ok = ControlServer.upgrade(socket)

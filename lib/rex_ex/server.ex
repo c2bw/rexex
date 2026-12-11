@@ -38,4 +38,17 @@ defmodule RexEx.Server do
   @doc "Discovers native methods and feature flags for the current connection epoch."
   @spec capabilities(RexEx.client()) :: {:ok, RexEx.Capabilities.t()} | {:error, RexEx.Error.t()}
   def capabilities(client), do: RexEx.Capabilities.discover(client)
+
+  @doc """
+  Checks whether a Rex client is ready and answers `server.version` within a
+  bounded timeout (default 2,000 ms). Returns `{:ok, version_map}` or `{:error, %RexEx.Error{}}`.
+  """
+  @spec readiness(RexEx.client(), keyword()) :: {:ok, RexEx.version()} | {:error, RexEx.Error.t()}
+  def readiness(client, opts \\ []) when is_list(opts) do
+    timeout = Keyword.get(opts, :timeout, 2_000)
+
+    with :ok <- RexEx.await_ready(client, timeout: timeout) do
+      version(client)
+    end
+  end
 end

@@ -211,7 +211,7 @@ defmodule RexEx.Connection do
   def handle_call(
         {:stream_owner, _, _},
         _from,
-        %{config: %{endpoint: %{kind: :bridge}}} = state
+        %{config: %{endpoint: %{kind: :bridge, allow_data?: false}}} = state
       ),
       do: {:reply, Error.result(:unsupported_capability, :bridge_data), state}
 
@@ -231,7 +231,7 @@ defmodule RexEx.Connection do
   def handle_call(
         {:forward_owner, _, _},
         _from,
-        %{config: %{endpoint: %{kind: :bridge}}} = state
+        %{config: %{endpoint: %{kind: :bridge, allow_data?: false}}} = state
       ),
       do: {:reply, Error.result(:unsupported_capability, :bridge_data), state}
 
@@ -264,7 +264,7 @@ defmodule RexEx.Connection do
   def handle_call(
         {:reserve_download, _epoch},
         _from,
-        %{config: %{endpoint: %{kind: :bridge}}} = state
+        %{config: %{endpoint: %{kind: :bridge, allow_data?: false}}} = state
       ),
       do: {:reply, Error.result(:unsupported_capability, :bridge_data), state}
 
