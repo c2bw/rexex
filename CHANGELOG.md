@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Added `undoable: true` option to `RexEx.Blocks.close/3`, `RexEx.Windows.close/4`, and `RexEx.Sessions.destroy/3`, paired with `RexEx.Clients.undo_close/1` (`client.undo_close`).
+- Added `RexEx.Clients.action/3` (`client.action`), `RexEx.Clients.perform/4` (`client.perform`), and `RexEx.Clients.reply/3` (`client.reply`) for server-coordinated client action dispatch and reply handling.
+
 ## 0.1.1
 
 ### Added

@@ -79,4 +79,137 @@ defmodule RexEx.Clients do
   end
 
   def key(_client, _target, _key, _opts), do: Error.result(:invalid_target)
+
+  @doc """
+  Reopens the most recently closed undoable pane, window, or session for this
+  client (`client.undo_close`). Returns a map with any of `"session_id"`,
+  `"window_id"`, and `"block_id"`, or `{:error, %RexEx.Error{}}` (e.g.
+  `not_found` when nothing can be undone).
+  """
+  @spec undo_close(RexEx.client()) :: {:ok, map()} | {:error, Error.t()}
+  def undo_close(client) do
+    client |> RexEx.call("client.undo_close", %{}) |> Domain.result_map()
+  end
+
+  @doc """
+  Performs a configured or block action as this client (`client.action`).
+
+  Options:
+  - `:args` — optional JSON-object map of action arguments
+  - `:session_id` — target session ID (attaches automatically when provided)
+  - `:block_id` — target block ID (requires `:session_id`)
+  - `:origin` — `"key"`, `"palette"`, or `"api"` (`"script"` is rejected)
+  """
+  @spec action(RexEx.client(), String.t(), keyword()) :: {:ok, term()} | {:error, Error.t()}
+  def action(client, action_name, opts \\ [])
+
+  def action(client, action_name, opts)
+      when is_binary(action_name) and byte_size(action_name) > 0 and byte_size(action_name) <= 256 do
+    fields = %{
+      args: &Domain.object/1,
+      session_id: &(is_binary(&1) and byte_size(&1) > 0),
+      block_id: &(is_binary(&1) and byte_size(&1) > 0),
+      origin: &(&1 in ["key", "palette", "api"])
+    }
+
+    with {:ok, params} <- Domain.params(opts, fields),
+         :ok <- validate_block_requires_session(params) do
+      payload = Map.put(params, "action", action_name)
+
+      case Map.get(payload, "session_id") do
+        sid when is_binary(sid) ->
+          Domain.attached(client, sid, "client.action", payload)
+
+        nil ->
+          RexEx.call(client, "client.action", payload)
+      end
+    end
+  end
+
+  def action(_client, _action_name, _opts), do: Error.result(:invalid_options)
+
+  @doc """
+  Asks another connected Rex client to perform one of its advertised actions
+  and waits for its reply (`client.perform`).
+
+  Options: `:args` (map), `:session_id`, `:block_id`, `:origin`, `:timeout_ms`.
+  """
+  @spec perform(RexEx.client(), String.t(), String.t(), keyword()) ::
+          {:ok, map()} | {:error, Error.t()}
+  def perform(client, client_id, action_name, opts \\ [])
+
+  def perform(client, client_id, action_name, opts)
+      when is_binary(client_id) and byte_size(client_id) > 0 and
+             is_binary(action_name) and byte_size(action_name) > 0 and
+             byte_size(action_name) <= 256 do
+    fields = %{
+      args: &Domain.object/1,
+      session_id: &(is_binary(&1) and byte_size(&1) > 0),
+      block_id: &(is_binary(&1) and byte_size(&1) > 0),
+      origin: &Domain.string/1,
+      timeout_ms: &(is_integer(&1) and &1 >= 0)
+    }
+
+    with {:ok, params} <- Domain.params(opts, fields) do
+      payload =
+        params
+        |> Map.put("client_id", client_id)
+        |> Map.put("action", action_name)
+
+      client |> RexEx.call("client.perform", payload) |> Domain.result_map()
+    end
+  end
+
+  def perform(_client, _client_id, _action_name, _opts), do: Error.result(:invalid_options)
+
+  @doc """
+  Answers an inbound `client_call_requested`, `client_perform_requested`, or
+  `client_prompt_requested` event (`client.reply`).
+
+  Provide exactly one of `result: value` or `error: %{code: binary, message: binary}`.
+  """
+  @spec reply(RexEx.client(), String.t(), keyword()) :: :ok | {:error, Error.t()}
+  def reply(client, call_id, opts)
+      when is_binary(call_id) and byte_size(call_id) > 0 and is_list(opts) do
+    has_result = Keyword.has_key?(opts, :result)
+    has_error = Keyword.has_key?(opts, :error)
+
+    cond do
+      has_result == has_error ->
+        Error.result(:invalid_options)
+
+      has_result and Keyword.keys(opts) == [:result] ->
+        payload = %{"call_id" => call_id, "result" => Keyword.fetch!(opts, :result)}
+        client |> RexEx.call("client.reply", payload) |> Domain.unit()
+
+      has_error and Keyword.keys(opts) == [:error] ->
+        case normalize_reply_error(Keyword.fetch!(opts, :error)) do
+          {:ok, err_map} ->
+            payload = %{"call_id" => call_id, "error" => err_map}
+            client |> RexEx.call("client.reply", payload) |> Domain.unit()
+
+          :error ->
+            Error.result(:invalid_options)
+        end
+
+      true ->
+        Error.result(:invalid_options)
+    end
+  end
+
+  def reply(_client, _call_id, _opts), do: Error.result(:invalid_options)
+
+  defp validate_block_requires_session(%{"block_id" => _, "session_id" => _}), do: :ok
+  defp validate_block_requires_session(%{"block_id" => _}), do: Error.result(:invalid_options)
+  defp validate_block_requires_session(_), do: :ok
+
+  defp normalize_reply_error(%{code: code, message: message})
+       when is_binary(code) and byte_size(code) > 0 and is_binary(message),
+       do: {:ok, %{"code" => code, "message" => message}}
+
+  defp normalize_reply_error(%{"code" => code, "message" => message})
+       when is_binary(code) and byte_size(code) > 0 and is_binary(message),
+       do: {:ok, %{"code" => code, "message" => message}}
+
+  defp normalize_reply_error(_), do: :error
 end

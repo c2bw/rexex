@@ -48,26 +48,36 @@ defmodule RexEx.Windows do
   def focus(client, session_id, window_id),
     do: operation(client, session_id, window_id, "session.focus_window")
 
-  @doc "Closes the window and its blocks and returns the new session revision."
-  @spec close(RexEx.client(), String.t(), String.t()) ::
+  @doc """
+  Closes the window and its blocks and returns the new session revision.
+  Pass `undoable: true` to allow reopening via `RexEx.Clients.undo_close/1`.
+  """
+  @spec close(RexEx.client(), String.t(), String.t(), keyword()) ::
           {:ok, non_neg_integer()} | {:error, Error.t()}
-  def close(client, session_id, window_id),
-    do: close_scoped(client, session_id, window_id, [])
+  def close(client, session_id, window_id, opts \\ []) do
+    with {:ok, extra} <- Domain.params(opts, %{undoable: &is_boolean/1}) do
+      close_scoped(client, session_id, window_id, [], extra)
+    end
+  end
 
   @doc false
-  def close_scoped(client, session_id, window_id, call_opts)
+  def close_scoped(client, session_id, window_id, call_opts, extra \\ %{})
+
+  def close_scoped(client, session_id, window_id, call_opts, extra)
       when id(session_id) and id(window_id) do
+    params = Map.put(extra, "window_id", window_id)
+
     Domain.attached(
       client,
       session_id,
       "session.close_window",
-      %{"window_id" => window_id},
+      params,
       call_opts
     )
     |> Domain.revision()
   end
 
-  def close_scoped(_client, _session_id, _window_id, _call_opts),
+  def close_scoped(_client, _session_id, _window_id, _call_opts, _extra),
     do: Error.result(:invalid_window)
 
   @doc "Moves a window before another window, or to the end when the destination is nil."

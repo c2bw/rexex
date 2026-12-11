@@ -81,9 +81,26 @@ defmodule RexEx.Blocks do
   @spec focus(RexEx.client(), Target.t()) :: {:ok, non_neg_integer()} | {:error, Error.t()}
   def focus(client, target), do: operation(client, target, "session.focus_block")
 
-  @doc "Closes the target and returns the new session revision."
-  @spec close(RexEx.client(), Target.t()) :: {:ok, non_neg_integer()} | {:error, Error.t()}
-  def close(client, target), do: operation(client, target, "block.close")
+  @doc """
+  Closes the target and returns the new session revision.
+  Pass `undoable: true` to allow reopening the closed pane via `RexEx.Clients.undo_close/1`.
+  """
+  @spec close(RexEx.client(), Target.t(), keyword()) ::
+          {:ok, non_neg_integer()} | {:error, Error.t()}
+  def close(client, target, opts \\ [])
+
+  def close(client, %Target{session_id: session_id, block_id: block_id} = target, opts)
+      when id(session_id) and id(block_id) do
+    with {:ok, extra} <- Domain.params(opts, %{undoable: &is_boolean/1}),
+         {:ok, call_opts} <- Target.options(client, target) do
+      params = Map.put(extra, "block_id", block_id)
+
+      Domain.attached(client, session_id, "block.close", params, call_opts)
+      |> Domain.revision()
+    end
+  end
+
+  def close(_client, _target, _opts), do: Error.result(:invalid_target)
 
   @doc "Resizes the split border between two targets in the same session."
   @spec resize(RexEx.client(), Target.t(), Target.t(), :horizontal | :vertical, number()) ::

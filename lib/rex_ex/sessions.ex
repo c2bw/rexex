@@ -132,20 +132,30 @@ defmodule RexEx.Sessions do
 
   def view_scoped(_client, _session_id, _call_opts), do: Error.result(:invalid_session_id)
 
-  @doc "Destroys the specified session and its blocks."
-  @spec destroy(RexEx.client(), String.t()) :: :ok | {:error, Error.t()}
-  def destroy(client, session_id), do: destroy_scoped(client, session_id, [])
+  @doc """
+  Destroys the specified session and its blocks.
+  Pass `undoable: true` to allow reopening via `RexEx.Clients.undo_close/1`.
+  """
+  @spec destroy(RexEx.client(), String.t(), keyword()) :: :ok | {:error, Error.t()}
+  def destroy(client, session_id, opts \\ []) do
+    with {:ok, extra} <- Domain.params(opts, %{undoable: &is_boolean/1}) do
+      destroy_scoped(client, session_id, [], extra)
+    end
+  end
 
   @doc false
-  def destroy_scoped(client, session_id, call_opts) when id(session_id) do
-    case Domain.attached(client, session_id, "session.destroy", %{}, call_opts) do
+  def destroy_scoped(client, session_id, call_opts, extra \\ %{})
+
+  def destroy_scoped(client, session_id, call_opts, extra) when id(session_id) do
+    case Domain.attached(client, session_id, "session.destroy", extra, call_opts) do
       {:ok, %{} = value} when map_size(value) == 0 -> :ok
       {:ok, _other} -> Domain.invalid_response()
       {:error, _error} = error -> error
     end
   end
 
-  def destroy_scoped(_client, _session_id, _call_opts), do: Error.result(:invalid_session_id)
+  def destroy_scoped(_client, _session_id, _call_opts, _extra),
+    do: Error.result(:invalid_session_id)
 
   @doc "Lists attached and detached blocks in a session."
   @spec blocks(RexEx.client(), String.t()) :: {:ok, map()} | {:error, Error.t()}
