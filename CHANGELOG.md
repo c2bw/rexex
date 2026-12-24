@@ -15,6 +15,8 @@
   session marked as attached. The next operation attaches again.
 - `RexEx.Clients.perform/4` waits at least as long as `:timeout_ms`. The client's
   RPC timeout previously ended longer actions early.
+- `RexEx.Server.readiness/2` applies one deadline to the readiness wait and the
+  version request, and rejects unknown options.
 
 ## 0.1.2
 

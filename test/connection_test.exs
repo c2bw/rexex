@@ -220,6 +220,20 @@ defmodule RexEx.ConnectionTest do
     end
   end
 
+  test "server readiness shares one deadline with the version request" do
+    {client, _conn, wire} = connected(timeout: 2_000)
+    started = System.monotonic_time(:millisecond)
+
+    assert {:error, %Error{kind: :timeout, outcome: :outcome_unknown}} =
+             RexEx.Server.readiness(client, timeout: 100)
+
+    assert System.monotonic_time(:millisecond) - started < 1_000
+    assert_receive {:request, ^wire, %{"method" => "server.version"}}
+
+    assert {:error, %Error{kind: :invalid_options}} =
+             RexEx.Server.readiness(client, timeot: 100)
+  end
+
   test "perform waits locally for the requested action timeout" do
     {client, conn, wire} = connected(timeout: 100)
     before = RexEx.Request.now()
