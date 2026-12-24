@@ -5,7 +5,7 @@
 | Platform | Stable support is Linux x86_64. Hosted macOS 15 arm64 offline CI passed on Elixir 1.20.2 / OTP 29.0.4 (`:live` and `:linux_downloads` excluded). macOS live Rex integration, macOS download publication, macOS x86_64, and Linux arm64 remain unverified. |
 | Runtime | Elixir 1.18 or later in the 1.x series and OTP 27 or later. Release checks cover Elixir 1.18.0 / OTP 27.0 and Elixir 1.20.2 / OTP 29.0.4. |
 | Rex | Rex 1.0.1 over a local Unix socket, negotiated API revision 30 or 31. See the [operation verification report](method-coverage.md). |
-| Experimental | Caller-managed bridge control and control/data resumption carry their documented limitations. Experimental APIs can change in a minor release. |
+| Experimental | Caller-managed bridge control, opt-in bridge data channels, and control/data resumption carry their documented limitations. Experimental APIs can change in a minor release. |
 
 Patch releases aim to preserve public function signatures and document changes
 to failure and ownership semantics. For client upgrades, see the

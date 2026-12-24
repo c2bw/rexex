@@ -54,10 +54,9 @@ admission is full. A reserved slot stays occupied while an expired SDK
 message remains queued. Limits describe SDK traffic. Process monitors,
 timers and socket activity may also appear in `mailbox_depth`.
 `RexEx.stats/1` reports `queued_calls`, `pending` and `mailbox_depth`
-and is subject to admission. A check against v0.3.0 held the control process and measured 2,000
-queued calls with `:max_pending` set to 4. With v0.3.1, the deterministic
-flood tests held the process in both ready and handshaking states. Of
-2,000 callers per run, 16 SDK calls entered the mailbox and timed out
+and is subject to admission. Deterministic flood tests hold the control
+process in both ready and handshaking states with `:max_queued` set to 16.
+Of 2,000 callers per run, 16 SDK calls entered the mailbox and timed out
 before send. The other 1,984 received `:busy`.
 
 A terminal stream owner is keyed by the control process, its epoch and the

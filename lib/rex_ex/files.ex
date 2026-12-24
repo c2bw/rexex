@@ -17,7 +17,8 @@ defmodule RexEx.Files do
   Options are `:max_bytes` (64 MiB by default), `:timeout` (60,000 ms total),
   optional hexadecimal `:sha256`, and `:progress`, a process that receives
   best-effort `{:rex_ex_download, received_bytes, advertised_bytes}` samples.
-  `:overwrite` can only be false. Killing the calling process cancels the
+  `:overwrite` can only be false. A transfer that receives no data for two
+  seconds returns `:timeout` even if the total budget remains. Killing the calling process cancels the
   download within the current bounded setup or data read window.
   """
   @spec download(RexEx.client(), Target.t(), binary(), binary(), keyword()) ::

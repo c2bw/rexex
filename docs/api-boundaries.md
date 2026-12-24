@@ -1,7 +1,7 @@
 # Public API boundaries and contracts
 
 RexEx divides its modules into **stable**, **experimental**, **generated**, and
-**internal** boundaries so callers know what is safe to rely on in `0.1.0`.
+**internal** boundaries so callers know what is safe to rely on in `0.1.x`.
 
 ## Stability tiers
 

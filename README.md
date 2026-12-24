@@ -87,7 +87,7 @@ neither is set on Linux, RexEx uses the personal-server socket path.
   no-overwrite publication).
 
 Experimental APIs (raw terminal byte streaming, opt-in control/data resumption,
-and caller-managed Unix bridge identity checks) are documented in
+and caller-managed Unix bridges) are documented in
 [API boundaries](docs/api-boundaries.md). Native remote transport, reverse
 forwarding, and file uploads are deferred.
 

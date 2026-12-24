@@ -1,8 +1,9 @@
 # RexEx project guide
 
-Read [REXEX_IMPLEMENTATION_PLAN.md](REXEX_IMPLEMENTATION_PLAN.md) before
-starting a milestone. The plan describes the SDK. [docs/protocol.md](docs/protocol.md)
-records the revision 31 contract and the evidence behind it.
+Read [docs/architecture.md](docs/architecture.md) and
+[docs/api-boundaries.md](docs/api-boundaries.md) before changing the SDK.
+[docs/protocol.md](docs/protocol.md) records the revision 31 contract and the
+evidence behind it.
 
 - Linux is the supported platform for implementation, testing, and releases.
 - Keep RexEx an Elixir/OTP library with direct protocol communication. The Rex
@@ -21,6 +22,10 @@ records the revision 31 contract and the evidence behind it.
 - Publishing, pushing and releasing require explicit authorization.
 
 ## Milestones
+
+These milestones predate publication. Their 0.2.0 and 0.3.0 packages were
+internal and shipped together as the first Hex release, 0.1.0. See
+[CHANGELOG.md](CHANGELOG.md) for published versions.
 
 - [x] M0. Pin API revision 31 and prove direct transport with a read-only
   `server.version` call. Verified against Rex 1.0.1 on Linux x86_64 with

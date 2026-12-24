@@ -1,7 +1,7 @@
 # Loopback forwarding
 
-`RexEx.Forwards.open/2` requires a Unix client, an explicit session, and a
-destination on the Rex machine. The listener is on the SDK machine. Both
+`RexEx.Forwards.open/2` requires a Unix client or a bridge opened with
+`data: true`, an explicit session, and a destination on the Rex machine. The listener is on the SDK machine. Both
 addresses must be the literal IPv4 loopback address `127.0.0.1`. Port 0 on
 the listener selects an available port. Use the returned handle's
 `address` to connect. The opening process owns the handle. Call
@@ -31,8 +31,8 @@ the forward or closes its block on a replacement server.
 
 Verified on Rex 1.0.1 at revisions 30 and 31 with isolated loopback echo
 sockets, binary traffic, simultaneous relays, half-close, port collision,
-owner cancellation, and control loss. Bridge endpoints and reverse
-forwarding are deferred. The restriction to loopback is an SDK input
+owner cancellation, and control loss. Forwarding over a bridge is
+experimental, and reverse forwarding is deferred. The restriction to loopback is an SDK input
 policy and does not constrain a compromised server.
 
 Setup shares the `:timeout` budget across mailbox admission, attachment,

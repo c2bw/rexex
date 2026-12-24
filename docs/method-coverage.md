@@ -18,7 +18,7 @@ the separately verified terminal exit event remains in the pinned manifests.
 | --- | --- | --- |
 | Discovery | Hosts, creators, target lookup and completion, block description and terminal metadata | Extend live host-list evidence to a nonempty configured catalog before claiming coverage of saved remote hosts. |
 | Input | Literal terminal paste, physical keys, client labels and keymap discovery, terminal reset and clear | Verify atomic input against a newer authorized server that advertises it. Client key binding execution with custom Lua scripts has separate configuration and authorization requirements. |
-| Workspace | Session reorder and detach, pane focus, movement, zoom and ownership, window transfer and cycling, floating layers | Keep connection-wide attachment, bootstrap, undo history, and configured action execution in the deferred group. |
+| Workspace | Session reorder and detach, pane focus, movement, zoom and ownership, window transfer and cycling, floating layers | Add live evidence for undo and client actions. Keep connection-wide attachment and bootstrap in the deferred group. |
 | Terminal reads | Directory listing, stored snapshot chunks, terminal sizing, modes and resume record discovery | Program Resume records were verified with an empty list. Exercise nonempty application-defined records before promising a structured typed record API. |
 
 The live labels below refer to isolated Rex 1.0.1 integration tests. They
@@ -113,14 +113,20 @@ paste and the layer facade covers rectangle arrays.
 
 - `data.connect` (live 30 and 31)
 
-## Advanced or application-specific handoffs (13)
+## Typed facade without live evidence (4)
+
+These wrappers were added in 0.1.2 in `RexEx.Clients`. They have no live test
+label yet.
+
+- `client.action` (offline only)
+- `client.perform` (offline only)
+- `client.reply` (offline only)
+- `client.undo_close` (offline only)
+
+## Advanced or application-specific handoffs (9)
 
 - `block.method` (catalog only) — generic creator dispatch through the existing raw escape hatch
-- `client.action` (catalog only) — arbitrary configured actions require a separate ownership and allowlist design
-- `client.perform` (catalog only) — client-side execution requires an explicit action registration and delivery lifecycle
-- `client.reply` (catalog only) — part of the client-side action ownership protocol
 - `client.set_script` (catalog only) — installs executable configuration on the control connection
-- `client.undo_close` (catalog only) — restores objects from connection history and needs an explicit undoable-close contract
 - `com.superlogical.onboarding.set_step` (catalog only) — Rex application onboarding
 - `com.superlogical.onboarding.state` (catalog only) — Rex application onboarding
 - `com.superlogical.terminal.set_theme` (catalog only) — presentation configuration rather than terminal control
