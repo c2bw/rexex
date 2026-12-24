@@ -160,6 +160,22 @@ defmodule RexEx.ConnectionTest do
     end
   end
 
+  test "an unencodable payload fails only its own call" do
+    {client, conn, wire} = connected()
+    bystander = Task.async(fn -> RexEx.call(client, "session.list") end)
+    assert_receive {:request, ^wire, %{"id" => id, "method" => "session.list"}}
+
+    for payload <- [%{"data" => <<255>>}, %{"data" => [1 | 2]}, %{<<255>> => 1}] do
+      assert {:error, %Error{kind: :invalid_payload, outcome: :not_sent}} =
+               RexEx.call(client, "example.call", payload)
+    end
+
+    send(conn, {:receive, wire, [response(id, %{"sessions" => []})]})
+    assert {:ok, %{"sessions" => []}} = Task.await(bystander)
+    assert %{phase: :ready, epoch: 1} = RexEx.connection_status(client)
+    refute_receive {:request, ^wire, _}
+  end
+
   test "one deadline covers attachment and the requested mutation" do
     {client, conn, wire} = connected(timeout: 100)
     task = Task.async(fn -> RexEx.Sessions.destroy(client, "s") end)

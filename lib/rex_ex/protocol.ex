@@ -45,11 +45,13 @@ defmodule RexEx.Protocol do
     envelope = %{type: "request", id: id, method: method}
     envelope = if is_nil(params), do: envelope, else: Map.put(envelope, :payload, params)
 
+    # Runs in the connection process. The encoder raises different exceptions for
+    # missing implementations, invalid UTF-8 and improper lists, and none of
+    # them may take down the other callers sharing the connection.
     try do
       {:ok, JSON.encode!(envelope)}
     rescue
-      Protocol.UndefinedError -> {:error, :invalid_json}
-      ArgumentError -> {:error, :invalid_json}
+      _unencodable -> {:error, :invalid_json}
     end
   end
 

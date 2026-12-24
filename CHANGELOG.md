@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `RexEx.Workspace.with_session/3` applies `:cleanup_timeout` when opening the
+  session fails after Rex created it.
+- A payload that cannot be encoded as JSON, such as one containing invalid UTF-8
+  or an improper list, returns `:invalid_payload` without stopping the shared
+  connection.
+
 ## 0.1.2
 
 - Added `undoable: true` option to `RexEx.Blocks.close/3`, `RexEx.Windows.close/4`, and `RexEx.Sessions.destroy/3`, paired with `RexEx.Clients.undo_close/1` (`client.undo_close`).
