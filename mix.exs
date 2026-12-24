@@ -16,7 +16,7 @@ defmodule RexEx.MixProject do
       source_url: @source_url,
       homepage_url: @source_url,
       deps: [
-        {:mint, "~> 1.11"},
+        {:mint, "~> 1.12"},
         {:mint_web_socket, "~> 1.0.6"},
         {:telemetry, "~> 1.3", optional: true},
         {:ex_doc, "~> 0.40.5", only: :dev, runtime: false}

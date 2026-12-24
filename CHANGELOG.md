@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Requires Mint 1.12 or later, which resolves published security advisories.
+
 ### Fixed
 
 - `RexEx.Workspace.with_session/3` applies `:cleanup_timeout` when opening the
