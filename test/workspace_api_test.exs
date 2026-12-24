@@ -272,6 +272,38 @@ defmodule RexEx.WorkspaceApiTest do
             }} = Task.await(t3)
 
     refute_receive {:request, ^wire, %{"method" => "session.destroy"}}, 50
+
+    # 4. with_session/3 applies the caller's cleanup budget when open itself fails
+    before = RexEx.Request.now()
+
+    t4 =
+      Task.async(fn ->
+        Workspace.with_session(client, [label: "bad-4", cleanup_timeout: 10_000], fn _ws ->
+          flunk("callback must not run when open fails")
+        end)
+      end)
+
+    assert_receive {:request, ^wire, %{"method" => "session.create", "id" => id6}}
+
+    deliver(conn, wire, [
+      response(id6, %{"session_id" => "s-bad-4", "initial_windows" => [%{"bad" => true}]}, 6)
+    ])
+
+    attach(conn, wire, "s-bad-4")
+    assert_receive {:request, ^wire, %{"method" => "session.destroy", "id" => id7}}
+
+    assert %{^id7 => %{deadline: deadline}} = :sys.get_state(conn).pending
+    assert deadline >= before + 10_000
+    assert deadline <= RexEx.Request.now() + 10_000
+
+    deliver(conn, wire, [response(id7, %{}, 7)])
+
+    assert {:error,
+            %Error{
+              kind: :invalid_response,
+              reason: {:invalid_initial_windows, "s-bad-4"},
+              outcome: :server_replied
+            }} = Task.await(t4)
   end
 
   test "stale workspace handle after reconnect fails locally across all operations" do

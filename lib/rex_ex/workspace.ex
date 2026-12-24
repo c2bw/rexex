@@ -127,10 +127,10 @@ defmodule RexEx.Workspace do
 
   def with_session(client, opts, fun) when is_list(opts) and is_function(fun, 1) do
     if Keyword.keyword?(opts) do
-      {cleanup_timeout, open_opts} = Keyword.pop(opts, :cleanup_timeout, @default_cleanup_timeout)
+      cleanup_timeout = Keyword.get(opts, :cleanup_timeout, @default_cleanup_timeout)
 
       if Config.valid_timeout?(cleanup_timeout) do
-        with {:ok, workspace} <- open(client, open_opts) do
+        with {:ok, workspace} <- open(client, opts) do
           run_with_cleanup(workspace, fun, cleanup_timeout)
         end
       else
