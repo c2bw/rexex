@@ -128,7 +128,7 @@ defmodule RexEx.EventsWaitTest do
 
     deliver(conn, wire, [response(id, %{"last_exit" => nil}, 1)])
     assert {:ok, %{"exit_code" => 7}} = Task.await(wait)
-    assert :sys.get_state(conn).subscriptions == %{}
+    assert subscriptions_after_sweep(conn) == %{}
   end
 
   test "output waiter ignores a stale prefix and matches appended text" do
@@ -195,7 +195,7 @@ defmodule RexEx.EventsWaitTest do
 
     deliver(conn, wire, [response(id, %{"last_exit" => nil}, 1)])
     assert {:error, %Error{kind: :timeout}} = Task.await(wait)
-    assert :sys.get_state(conn).subscriptions == %{}
+    assert subscriptions_after_sweep(conn) == %{}
   end
 
   test "an exit is reported without waiting for a stalled connection" do
@@ -216,6 +216,13 @@ defmodule RexEx.EventsWaitTest do
     :ok = :sys.resume(conn)
 
     assert {:ok, {:ok, %{"exit_code" => 7}}} = result
+  end
+
+  # A finished wait cancels its subscription without waiting for the connection,
+  # which drops it on the next sweep or when it sees the waiter exit.
+  defp subscriptions_after_sweep(conn) do
+    send(conn, :reclaim_admission)
+    :sys.get_state(conn).subscriptions
   end
 
   defp client do
