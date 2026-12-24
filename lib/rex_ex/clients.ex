@@ -1,7 +1,10 @@
 defmodule RexEx.Clients do
   @moduledoc "Reads metadata about Rex clients."
 
-  alias RexEx.{Domain, Error, Generated, Target}
+  alias RexEx.{Config, Domain, Error, Generated, Request, Target}
+
+  # Leaves Rex time to report its own action timeout before the local deadline.
+  @perform_grace 1_000
 
   @doc "Lists Rex clients. Optional filters include `:session_id` and a list of `:kinds`."
   @spec list(RexEx.client(), keyword()) :: {:ok, map()} | {:error, Error.t()}
@@ -133,6 +136,10 @@ defmodule RexEx.Clients do
   and waits for its reply (`client.perform`).
 
   Options: `:args` (map), `:session_id`, `:block_id`, `:origin`, `:timeout_ms`.
+
+  `:timeout_ms` is the time Rex allows the other client. The local deadline is
+  the client's `:timeout`, extended when needed to outlast `:timeout_ms` by one
+  second.
   """
   @spec perform(RexEx.client(), String.t(), String.t(), keyword()) ::
           {:ok, map()} | {:error, Error.t()}
@@ -147,16 +154,23 @@ defmodule RexEx.Clients do
       session_id: &(is_binary(&1) and byte_size(&1) > 0),
       block_id: &(is_binary(&1) and byte_size(&1) > 0),
       origin: &Domain.string/1,
-      timeout_ms: &(is_integer(&1) and &1 >= 0)
+      timeout_ms: &(is_integer(&1) and &1 >= 0 and Config.valid_timeout?(&1 + @perform_grace))
     }
 
-    with {:ok, params} <- Domain.params(opts, fields) do
+    entered = Request.now()
+
+    with {:ok, params} <- Domain.params(opts, fields),
+         {:ok, deadline} <- Request.deadline(client, nil, entered) do
+      deadline = perform_deadline(deadline, entered, params["timeout_ms"])
+
       payload =
         params
         |> Map.put("client_id", client_id)
         |> Map.put("action", action_name)
 
-      client |> RexEx.call("client.perform", payload) |> Domain.result_map()
+      client
+      |> RexEx.connection_call({:rpc, "client.perform", payload, nil}, deadline)
+      |> Domain.result_map()
     end
   end
 
@@ -198,6 +212,11 @@ defmodule RexEx.Clients do
   end
 
   def reply(_client, _call_id, _opts), do: Error.result(:invalid_options)
+
+  defp perform_deadline(deadline, entered, timeout) when is_integer(timeout) and timeout > 0,
+    do: max(deadline, entered + timeout + @perform_grace)
+
+  defp perform_deadline(deadline, _entered, _unset), do: deadline
 
   defp validate_block_requires_session(%{"block_id" => _, "session_id" => _}), do: :ok
   defp validate_block_requires_session(%{"block_id" => _}), do: Error.result(:invalid_options)

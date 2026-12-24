@@ -13,6 +13,8 @@
   created when Rex returns a malformed block list for it.
 - A detach or destroy that times out, or whose caller exits, no longer leaves the
   session marked as attached. The next operation attaches again.
+- `RexEx.Clients.perform/4` waits at least as long as `:timeout_ms`. The client's
+  RPC timeout previously ended longer actions early.
 
 ## 0.1.2
 

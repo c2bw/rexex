@@ -220,6 +220,40 @@ defmodule RexEx.ConnectionTest do
     end
   end
 
+  test "perform waits locally for the requested action timeout" do
+    {client, conn, wire} = connected(timeout: 100)
+    before = RexEx.Request.now()
+    task = Task.async(fn -> RexEx.Clients.perform(client, "c2", "act", timeout_ms: 5_000) end)
+
+    assert_receive {:request, ^wire,
+                    %{
+                      "id" => id,
+                      "method" => "client.perform",
+                      "payload" => %{
+                        "client_id" => "c2",
+                        "action" => "act",
+                        "timeout_ms" => 5_000
+                      }
+                    }}
+
+    assert %{^id => %{deadline: deadline}} = :sys.get_state(conn).pending
+    assert deadline > before + 5_000
+    send(conn, {:receive, wire, [response(id, %{"result" => 1})]})
+    assert {:ok, %{"result" => 1}} = Task.await(task)
+
+    # A shorter action timeout keeps the client's own RPC budget.
+    before = RexEx.Request.now()
+    task = Task.async(fn -> RexEx.Clients.perform(client, "c2", "act", timeout_ms: 0) end)
+    assert_receive {:request, ^wire, %{"id" => id, "method" => "client.perform"}}
+    assert %{^id => %{deadline: deadline}} = :sys.get_state(conn).pending
+    assert deadline < before + 1_000
+    send(conn, {:receive, wire, [response(id, %{})]})
+    assert {:ok, %{}} = Task.await(task)
+
+    assert {:error, %Error{kind: :invalid_options}} =
+             RexEx.Clients.perform(client, "c2", "act", timeout_ms: 4_294_967_295)
+  end
+
   test "a shared attachment keeps each caller's own deadline" do
     {client, conn, wire} = connected()
 
