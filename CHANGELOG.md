@@ -21,6 +21,8 @@
   exceeds its event capacity. It now receives only closures from its own session.
 - Forwards no longer lose event capacity when the client is too busy to accept an
   acknowledgement.
+- Forwarded connections survive a peer that pauses reading for up to
+  `:idle_timeout`. They previously closed after one or two seconds, losing data.
 - `RexEx.Terminals.wait_for_exit/3`, `wait_for_output/4`, and `RexEx.Exec` report
   an exit without first waiting on a stalled connection.
 

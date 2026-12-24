@@ -36,6 +36,10 @@ defmodule RexEx.ForwardRelay do
            time when time > 0 <- deadline - System.monotonic_time(:millisecond),
            {:ok, control, _metadata} <- Control.open_bytes(path, time, token) do
         try do
+          # A paused peer blocks a send. That is idleness, not a failure, so both
+          # directions wait as long as an idle relay would.
+          control = %{control | send_timeout: options.idle_timeout}
+
           with :ok <- :inet.setopts(socket, active: :once) do
             state = %{
               tcp: socket,

@@ -7,7 +7,6 @@ defmodule RexEx.Control do
   @message_limit 1_048_576
   # Bound bytes passed to the decoder even if the peer never finishes a message.
   @wire_budget 2 * @message_limit
-  @active_send_timeout 1_000
 
   defstruct [
     :http,
@@ -21,7 +20,9 @@ defmodule RexEx.Control do
     frames: [],
     initial_messages: [],
     budget: @wire_budget,
-    limit: @message_limit
+    limit: @message_limit,
+    # Bounds each send once the connection is active and has no deadline.
+    send_timeout: 1_000
   ]
 
   @behaviour RexEx.Transport
@@ -437,7 +438,7 @@ defmodule RexEx.Control do
 
   defp send_frame(state, frame) do
     with {:ok, websocket, data} <- WebSocket.encode(state.websocket, frame),
-         :ok <- send_timeout(state.http, state.deadline),
+         :ok <- send_timeout(state.http, state.deadline, state.send_timeout),
          {:ok, conn} <- WebSocket.stream_request_body(state.http, state.ref, data) do
       {:ok, %{state | http: conn, websocket: websocket}}
     else
@@ -446,8 +447,10 @@ defmodule RexEx.Control do
     end
   end
 
-  defp send_timeout(conn, nil),
-    do: :inet.setopts(HTTP.get_socket(conn), send_timeout: @active_send_timeout)
+  defp send_timeout(conn, nil, active),
+    do: :inet.setopts(HTTP.get_socket(conn), send_timeout: active)
+
+  defp send_timeout(conn, deadline, _active), do: send_timeout(conn, deadline)
 
   defp send_timeout(conn, deadline) do
     with {:ok, timeout} <- remaining(deadline),

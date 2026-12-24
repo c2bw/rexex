@@ -19,7 +19,8 @@ closes end the relay. The SDK opens no replacement stream for it.
 Each control client owns at most 16 forward processes. Each forward has a
 bounded connection count, kernel accept backlog, and per-relay setup,
 idle, and write deadlines. Active-once reads and bounded writes provide
-backpressure in both directions. An owner that dies or explicitly closes
+backpressure in both directions. A write waits up to `:idle_timeout` for a
+paused peer. An owner that dies or explicitly closes
 its handle releases the listener and its relay sockets.
 
 Explicit close uses the original SDK epoch to close only the created

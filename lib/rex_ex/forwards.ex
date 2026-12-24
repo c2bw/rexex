@@ -22,7 +22,8 @@ defmodule RexEx.Forwards do
   Opens a local forward with `:session_id` and `:destination`.
   `:listen` defaults to `{"127.0.0.1", 0}`, selecting a free port.
   `:max_connections` defaults to 8, `:timeout` to 5,000 ms for setup,
-  and `:idle_timeout` to 30,000 ms per relay. The process that opens the
+  and `:idle_timeout` to 30,000 ms per relay. A peer that stops reading for
+  that long also ends its relay. The process that opens the
   forward owns it. A control interruption ends it and can prevent cleanup
   of the detached block; inspect the returned target when reconciling.
   """

@@ -2,6 +2,9 @@ defmodule RexEx.ForwardsTest do
   use ExUnit.Case, async: true
 
   alias RexEx.{Error, Forwards}
+  alias RexEx.Test.ControlServer
+
+  @stall_bytes 20_000_000
 
   test "rejects public listening, public destinations and reverse direction before any RPC" do
     opts = [session_id: "s", destination: {"127.0.0.1", 5001}]
@@ -193,7 +196,103 @@ defmodule RexEx.ForwardsTest do
     assert_receive {:rex_ex_forward, ^pid, {:closed, :block_closed, :ok}}
   end
 
-  defp open_forward(client, conn, wire) do
+  test "a local reader can pause within the idle timeout without losing data" do
+    {local, _relay, _forward} =
+      relay([], fn socket ->
+        piece = ControlServer.frame(2, :binary.copy("x", 50_000))
+        for _ <- 1..div(@stall_bytes, 50_000), do: :gen_tcp.send(socket, piece)
+        :gen_tcp.send(socket, ControlServer.frame(2, ""))
+        :gen_tcp.recv(socket, 0, 5_000)
+      end)
+
+    Process.sleep(2_500)
+    assert {@stall_bytes, :closed} = drain(local, 0)
+  end
+
+  test "Rex can pause reading within the idle timeout without losing data" do
+    parent = self()
+
+    {local, _relay, _forward} =
+      relay([], fn socket ->
+        Process.sleep(1_500)
+        send(parent, {:uploaded, drain(socket, 0, @stall_bytes)})
+      end)
+
+    assert :ok = :gen_tcp.send(local, :binary.copy("x", @stall_bytes))
+    assert_receive {:uploaded, {_bytes, :done}}, 5_000
+  end
+
+  test "a peer paused past the idle timeout ends the relay" do
+    {_local, relay, _forward} = relay([idle_timeout: 200], &flood/1)
+    monitor = Process.monitor(relay)
+    assert_receive {:DOWN, ^monitor, :process, ^relay, _reason}, 1_500
+  end
+
+  test "a relay blocked on a paused peer ends with a killed forward" do
+    {_local, relay, forward} = relay([], &flood/1)
+    monitor = Process.monitor(relay)
+    wait_until(fn -> blocked_in_send?(relay) end)
+    Process.exit(forward.pid, :kill)
+    assert_receive {:DOWN, ^monitor, :process, ^relay, _reason}, 1_000
+  end
+
+  # Connects one local socket through a forward whose data channel is served by
+  # `scenario` over a real Unix socket.
+  defp relay(opts, scenario) do
+    {path, _task} =
+      ControlServer.start(fn socket ->
+        ControlServer.upgrade_bytes(socket)
+        {2, <<1, _ticket::binary-size(16)>>} = ControlServer.read_frame(socket)
+        welcome = <<0x81, 0::128, 0::24, 0::little-32, 1::little-64>>
+        :gen_tcp.send(socket, ControlServer.frame(2, welcome))
+        scenario.(socket)
+      end)
+
+    {client, conn, wire} = connected([], path)
+    forward = open_forward(client, conn, wire, opts)
+    {_host, port} = forward.address
+    {:ok, local} = :gen_tcp.connect({127, 0, 0, 1}, port, [:binary, active: false])
+    assert_receive {:request, ^wire, %{"method" => "data.connect", "id" => id}}, 1_000
+    [relay] = Map.values(:sys.get_state(forward.pid).relays)
+    reply(conn, wire, id, %{"ticket" => Base.url_encode64(<<7::128>>, padding: false)})
+    {local, relay, forward}
+  end
+
+  defp flood(socket) do
+    case :gen_tcp.send(socket, ControlServer.frame(2, :binary.copy("x", 50_000))) do
+      :ok -> flood(socket)
+      {:error, _reason} -> :ok
+    end
+  end
+
+  # A send in progress looks the same as a stuck one, so require no progress.
+  defp blocked_in_send?(pid) do
+    before = Process.info(pid, [:reductions, :status])
+    Process.sleep(50)
+
+    case Process.info(pid, [:reductions, :status, :current_stacktrace]) do
+      nil ->
+        flunk("the relay ended early")
+
+      [{:reductions, _}, {:status, :waiting}, {:current_stacktrace, stack}] = now ->
+        Enum.take(now, 2) == before and Enum.any?(stack, &(elem(&1, 0) == :prim_inet))
+
+      _running ->
+        false
+    end
+  end
+
+  defp drain(socket, count, limit \\ :infinity)
+  defp drain(_socket, count, limit) when count >= limit, do: {count, :done}
+
+  defp drain(socket, count, limit) do
+    case :gen_tcp.recv(socket, 0, 5_000) do
+      {:ok, bytes} -> drain(socket, count + byte_size(bytes), limit)
+      {:error, reason} -> {count, reason}
+    end
+  end
+
+  defp open_forward(client, conn, wire, opts \\ []) do
     parent = self()
 
     # The test process owns the forward, so a helper answers for Rex.
@@ -214,7 +313,7 @@ defmodule RexEx.ForwardsTest do
     assert_receive {:responder, _pid}
 
     assert {:ok, forward} =
-             Forwards.open(client, session_id: "s", destination: {"127.0.0.1", 5001})
+             Forwards.open(client, [session_id: "s", destination: {"127.0.0.1", 5001}] ++ opts)
 
     for method <- ["session.attach", "session.new_block"],
         do: assert_received({:request, ^wire, %{"method" => ^method}})
@@ -257,11 +356,12 @@ defmodule RexEx.ForwardsTest do
     }
   end
 
-  defp connected(opts \\ []) do
+  defp connected(opts \\ [], path \\ nil) do
     alias RexEx.Test.FakeTransport
+    path = if path, do: FakeTransport.register(path), else: FakeTransport.path()
 
     client =
-      start_supervised!({RexEx, [socket: FakeTransport.path(), transport: FakeTransport] ++ opts})
+      start_supervised!({RexEx, [socket: path, transport: FakeTransport] ++ opts})
 
     assert_receive {:dial, dial}
     send(dial, {:open, :ok})

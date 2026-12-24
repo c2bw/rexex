@@ -81,7 +81,7 @@ defmodule RexEx.ForwardOwner do
            reuseaddr: true,
            backlog: 16,
            exit_on_close: false,
-           send_timeout: 2_000,
+           send_timeout: state.options.idle_timeout,
            buffer: 65_536
          ]) do
       {:ok, listener} ->
@@ -184,17 +184,22 @@ defmodule RexEx.ForwardOwner do
   def handle_info({:accepted, socket}, state) do
     owner = self()
 
+    # Linked as well as monitored, since a relay blocked in a send cannot see its
+    # owner's :DOWN message.
     {pid, ref} =
-      spawn_monitor(fn ->
-        ForwardRelay.start(
-          owner,
-          state.client,
-          state.target,
-          state.epoch,
-          state.socket_path,
-          state.options
-        )
-      end)
+      :erlang.spawn_opt(
+        fn ->
+          ForwardRelay.start(
+            owner,
+            state.client,
+            state.target,
+            state.epoch,
+            state.socket_path,
+            state.options
+          )
+        end,
+        [:link, :monitor]
+      )
 
     case :gen_tcp.controlling_process(socket, pid) do
       :ok ->
