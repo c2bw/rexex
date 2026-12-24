@@ -11,6 +11,8 @@
   connection.
 - `RexEx.Exec.start/3` and `run/3` with `:session_id` close the window they
   created when Rex returns a malformed block list for it.
+- A detach or destroy that times out, or whose caller exits, no longer leaves the
+  session marked as attached. The next operation attaches again.
 
 ## 0.1.2
 

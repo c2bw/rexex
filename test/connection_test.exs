@@ -185,6 +185,41 @@ defmodule RexEx.ConnectionTest do
     refute_receive {:request, ^wire, %{"method" => "session.destroy"}}
   end
 
+  for ending <- [:timeout, :caller_down] do
+    @tag ending: ending
+    test "an ambiguous detach (#{ending}) requires a fresh attachment", %{ending: ending} do
+      {client, conn, wire} = connected()
+      attached = %{"client_id" => "c", "view" => %{"session_id" => "s", "revision" => 1}}
+
+      attach = Task.async(fn -> RexEx.Sessions.attach(client, "s") end)
+      assert_receive {:request, ^wire, %{"id" => id, "method" => "session.attach"}}
+      send(conn, {:receive, wire, [response(id, attached)]})
+      assert {:ok, _attachment} = Task.await(attach)
+
+      timeout = if ending == :timeout, do: 100, else: 5_000
+
+      {caller, monitor} =
+        spawn_monitor(fn ->
+          RexEx.call(client, "session.detach", %{"session_id" => "s"}, timeout: timeout)
+        end)
+
+      assert_receive {:request, ^wire, %{"id" => id, "method" => "session.detach"}}
+      if ending == :caller_down, do: Process.exit(caller, :kill)
+      assert_receive {:DOWN, ^monitor, :process, ^caller, _reason}, 1_000
+      eventually(fn -> assert :sys.get_state(conn).pending == %{} end)
+
+      # Rex completes the detach after the client stopped waiting for it.
+      send(conn, {:receive, wire, [response(id, %{})]})
+
+      view = Task.async(fn -> RexEx.Sessions.view(client, "s") end)
+      assert_receive {:request, ^wire, %{"id" => id, "method" => "session.attach"}}
+      send(conn, {:receive, wire, [response(id, attached)]})
+      assert_receive {:request, ^wire, %{"id" => id, "method" => "session.view"}}
+      send(conn, {:receive, wire, [response(id, %{"session_id" => "s", "revision" => 2})]})
+      assert {:ok, %{"revision" => 2}} = Task.await(view)
+    end
+  end
+
   test "a shared attachment keeps each caller's own deadline" do
     {client, conn, wire} = connected()
 

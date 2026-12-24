@@ -495,9 +495,8 @@ defmodule RexEx.Connection do
   def handle_info({:DOWN, monitor, :process, _pid, _reason}, state) do
     {:noreply,
      %{
-       state
-       | pending: drop_request_caller(state.pending, monitor),
-         waiters: drop_monitor(state.waiters, monitor),
+       drop_request_caller(state, monitor)
+       | waiters: drop_monitor(state.waiters, monitor),
          subscriptions: Subscriptions.drop_monitor(state.subscriptions, monitor),
          streams: Map.reject(state.streams, fn {_target, {_pid, ref}} -> ref == monitor end),
          forwards: Map.reject(state.forwards, fn {_pid, ref} -> ref == monitor end),
@@ -880,12 +879,19 @@ defmodule RexEx.Connection do
     end
   end
 
-  defp track_attachment(state, %{detached_session: session_id}, {:ok, _} = result)
-       when is_binary(session_id) do
-    {%{state | attached: MapSet.delete(state.attached, session_id)}, result}
-  end
+  defp track_attachment(state, entry, {:ok, _payload} = result),
+    do: {forget_attachment(state, entry), result}
+
+  # Rex may still complete the detach, and its late reply will be ignored.
+  defp track_attachment(state, entry, {:error, %Error{outcome: :outcome_unknown}} = result),
+    do: {forget_attachment(state, entry), result}
 
   defp track_attachment(state, _entry, result), do: {state, result}
+
+  defp forget_attachment(state, %{detached_session: session_id}) when is_binary(session_id),
+    do: %{state | attached: MapSet.delete(state.attached, session_id)}
+
+  defp forget_attachment(state, _entry), do: state
 
   defp detached_session(method, params)
        when method in ["session.detach", "session.destroy"] and is_map(params),
@@ -949,19 +955,19 @@ defmodule RexEx.Connection do
     Map.put(callers, monitor, {from, mode, timer})
   end
 
-  defp drop_request_caller(pending, monitor) do
+  defp drop_request_caller(%{pending: pending} = state, monitor) do
     case Enum.find(pending, fn {_id, entry} -> Map.has_key?(entry.callers, monitor) end) do
-      {id, %{operation: :rpc, timer: timer}} ->
+      {id, %{operation: :rpc, timer: timer} = entry} ->
         Process.cancel_timer(timer)
-        Map.delete(pending, id)
+        forget_attachment(%{state | pending: Map.delete(pending, id)}, entry)
 
       {id, entry} ->
         {_from, _mode, timer} = entry.callers[monitor]
         if timer, do: Process.cancel_timer(timer)
-        update_in(pending[id].callers, &Map.delete(&1, monitor))
+        update_in(state.pending[id].callers, &Map.delete(&1, monitor))
 
       nil ->
-        pending
+        state
     end
   end
 
