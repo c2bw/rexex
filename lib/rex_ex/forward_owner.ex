@@ -94,7 +94,7 @@ defmodule RexEx.ForwardOwner do
   end
 
   defp configure(state) do
-    case Events.subscribe_until(state.client, state.options.deadline) do
+    case Events.closures(state.client, state.options.sid, state.options.deadline) do
       {:ok, ref, epoch} when epoch == state.epoch ->
         state = %{state | ref: ref}
 

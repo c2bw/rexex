@@ -287,7 +287,10 @@ defmodule RexEx.Events do
   end
 
   @doc false
-  def subscribe_until(client, deadline), do: subscribe_scope(client, :all, [], deadline)
+  # Reports only the session's destruction and its block closures. Suits an owner
+  # that must subscribe before it knows the ID of the block it is creating.
+  def closures(client, session_id, deadline) when id(session_id),
+    do: subscribe_scope(client, {:closures, session_id}, [], deadline)
 
   @doc false
   def target_lifecycle(client, %Target{session_id: sid, block_id: bid}, deadline, ticket)

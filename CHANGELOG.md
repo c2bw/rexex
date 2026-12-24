@@ -17,6 +17,8 @@
   RPC timeout previously ended longer actions early.
 - `RexEx.Server.readiness/2` applies one deadline to the readiness wait and the
   version request, and rejects unknown options.
+- A `RexEx.Forwards` forward no longer closes when a burst of unrelated events
+  exceeds its event capacity. It now receives only closures from its own session.
 
 ## 0.1.2
 

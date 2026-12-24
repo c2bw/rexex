@@ -186,6 +186,19 @@ defmodule RexEx.Subscriptions do
        }),
        do: true
 
+  defp matches?({:closures, sid}, %{
+         "payload" => %{"type" => "session_destroyed", "payload" => %{"session_id" => sid}}
+       }),
+       do: true
+
+  defp matches?({:closures, sid}, %{
+         "payload" => %{
+           "type" => "session_event",
+           "payload" => %{"session_id" => sid, "event" => %{"type" => "block_closed"}}
+         }
+       }),
+       do: true
+
   defp matches?({:target, sid, _bid}, %{
          "payload" => %{"type" => "session_destroyed", "payload" => %{"session_id" => sid}}
        }),
