@@ -19,6 +19,10 @@
   version request, and rejects unknown options.
 - A `RexEx.Forwards` forward no longer closes when a burst of unrelated events
   exceeds its event capacity. It now receives only closures from its own session.
+- Forwards no longer lose event capacity when the client is too busy to accept an
+  acknowledgement.
+- `RexEx.Terminals.wait_for_exit/3`, `wait_for_output/4`, and `RexEx.Exec` report
+  an exit without first waiting on a stalled connection.
 
 ## 0.1.2
 

@@ -210,7 +210,7 @@ defmodule RexEx.ForwardOwner do
   end
 
   def handle_info({:rex_ex, ref, {:event, envelope}}, %{ref: ref} = state) do
-    _ = Events.ack(state.client, ref)
+    Request.cast_ack(state.client, ref)
 
     if closed?(envelope, state.target),
       do: stop(%{state | target: nil}, :block_closed),

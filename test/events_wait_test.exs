@@ -198,6 +198,26 @@ defmodule RexEx.EventsWaitTest do
     assert :sys.get_state(conn).subscriptions == %{}
   end
 
+  test "an exit is reported without waiting for a stalled connection" do
+    {client, conn, wire} = client()
+    task = Task.async(fn -> Terminals.wait_for_exit(client, target(), timeout: 5_000) end)
+    attach(conn, wire)
+
+    assert_receive {:request, ^wire,
+                    %{"method" => "com.superlogical.terminal.process", "id" => id}}
+
+    deliver(conn, wire, [response(id, %{"last_exit" => nil}, 0)])
+    [ref] = Map.keys(:sys.get_state(conn).subscriptions)
+
+    # The event is already in the waiter's mailbox when the connection stalls.
+    :ok = :sys.suspend(conn)
+    send(task.pid, {:rex_ex, ref, {:event, exit_event(1, 7)}})
+    result = Task.yield(task, 1_000)
+    :ok = :sys.resume(conn)
+
+    assert {:ok, {:ok, %{"exit_code" => 7}}} = result
+  end
+
   defp client do
     client =
       start_supervised!(

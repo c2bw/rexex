@@ -184,10 +184,11 @@ defmodule RexEx.TerminalWait do
     end
   end
 
-  defp signal(%{ref: ref} = wait, timeout) do
+  # Every lifecycle event ends the wait and its subscription, so none needs an
+  # acknowledgement that could outlast the deadline.
+  defp signal(%{ref: ref}, timeout) do
     receive do
       {:rex_ex, ^ref, {:event, envelope}} ->
-        _ = Events.ack(wait.client, ref)
         lifecycle(envelope)
 
       {:rex_ex, ^ref, {:error, _error} = error} ->

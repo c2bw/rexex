@@ -142,6 +142,36 @@ defmodule RexEx.ForwardsTest do
     assert_receive {:rex_ex_forward, ^pid, {:closed, :block_closed, :ok}}
   end
 
+  test "a forward frees event capacity while request admission is full" do
+    {client, conn, wire} = connected(max_queued: 1)
+    %{pid: pid} = open_forward(client, conn, wire)
+    [{^conn, {_timeout, 1, admission}}] = Registry.lookup(RexEx.ConnectionRegistry, client)
+
+    :ok = :sys.suspend(pid)
+
+    send(
+      conn,
+      {:receive, wire, [session_event(1, "s", "block_closed", %{"block_id" => "other"})]}
+    )
+
+    assert [%{bytes: bytes}] = Map.values(:sys.get_state(conn).subscriptions)
+    assert bytes > 0
+
+    :ok = :sys.suspend(conn)
+    occupant = Task.async(fn -> RexEx.stats(client) end)
+    wait_until(fn -> :ets.info(admission, :size) == 1 end)
+
+    :ok = :sys.resume(pid)
+    :sys.get_state(pid)
+    :ok = :sys.resume(conn)
+    assert {:ok, _stats} = Task.await(occupant)
+
+    assert [%{bytes: 0, delivered: delivered}] =
+             Map.values(:sys.get_state(conn).subscriptions)
+
+    assert :queue.is_empty(delivered)
+  end
+
   test "destroying the session closes its forwards" do
     {client, conn, wire} = connected()
     %{pid: pid} = open_forward(client, conn, wire)
@@ -209,6 +239,13 @@ defmodule RexEx.ForwardsTest do
     end
   end
 
+  defp wait_until(condition) do
+    unless condition.() do
+      Process.sleep(1)
+      wait_until(condition)
+    end
+  end
+
   defp session_event(seq, sid, type, payload) do
     %{
       "type" => "event",
@@ -220,9 +257,12 @@ defmodule RexEx.ForwardsTest do
     }
   end
 
-  defp connected do
+  defp connected(opts \\ []) do
     alias RexEx.Test.FakeTransport
-    client = start_supervised!({RexEx, socket: FakeTransport.path(), transport: FakeTransport})
+
+    client =
+      start_supervised!({RexEx, [socket: FakeTransport.path(), transport: FakeTransport] ++ opts})
+
     assert_receive {:dial, dial}
     send(dial, {:open, :ok})
     assert :ok = RexEx.await_ready(client)

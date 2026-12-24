@@ -444,6 +444,14 @@ defmodule RexEx.Connection do
     {:noreply, %{state | subscriptions: Subscriptions.unsubscribe(state.subscriptions, pid, ref)}}
   end
 
+  def handle_cast({:ack_subscription, pid, ref}, state) do
+    case Subscriptions.ack(state.subscriptions, pid, ref, 1) do
+      {:ok, subscriptions} -> {:noreply, %{state | subscriptions: subscriptions}}
+      # A lost subscription has already sent its owner an error.
+      {:error, _lost} -> {:noreply, state}
+    end
+  end
+
   @impl true
   def handle_info(:reclaim_admission, state) do
     Request.reclaim(state.admission)

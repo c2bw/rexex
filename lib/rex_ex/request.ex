@@ -84,11 +84,18 @@ defmodule RexEx.Request do
 
   def cancel({ticket, _owner}), do: :atomics.put(ticket, 1, 2)
 
-  def cast_unsubscribe(client, ref) when is_reference(ref) do
+  def cast_unsubscribe(client, ref) when is_reference(ref),
+    do: cast(client, {:unsubscribe, self(), ref})
+
+  # Bypasses admission. Subscription credit already bounds these messages, since
+  # each delivery is acknowledged once.
+  def cast_ack(client, ref) when is_reference(ref),
+    do: cast(client, {:ack_subscription, self(), ref})
+
+  defp cast(client, message) do
     case lookup(client) do
       {:ok, {pid, _default, _limit, _counter}} ->
-        GenServer.cast(pid, {:unsubscribe, self(), ref})
-        :ok
+        GenServer.cast(pid, message)
 
       _stopped ->
         :ok
