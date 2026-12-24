@@ -228,6 +228,55 @@ defmodule RexEx.ExecTest do
             }} = Task.await(task)
   end
 
+  test "start/3 closes a window whose block list is malformed and leaves its session alone" do
+    {client, conn, wire} = client()
+
+    task =
+      Task.async(fn ->
+        Exec.start(client, ["/bin/true"], session_id: "s1", cleanup_timeout: 5_000)
+      end)
+
+    attach(conn, wire, "s1")
+    assert_receive {:request, ^wire, %{"method" => "session.new_window", "id" => id1}}
+
+    deliver(conn, wire, [
+      response(id1, %{"window_id" => "w-bad", "block_ids" => [""], "revision" => 2}, 1)
+    ])
+
+    assert_receive {:request, ^wire,
+                    %{
+                      "method" => "session.close_window",
+                      "id" => id2,
+                      "payload" => %{"session_id" => "s1", "window_id" => "w-bad"}
+                    }}
+
+    deliver(conn, wire, [response(id2, %{"revision" => 3}, 2)])
+
+    assert {:error, %Error{kind: :invalid_response, outcome: :server_replied}} = Task.await(task)
+    refute_receive {:request, ^wire, %{"method" => "session.destroy"}}, 50
+  end
+
+  test "malformed windows remain a two-element error for direct window callers" do
+    {client, conn, wire} = client()
+    ws = %RexEx.Workspace{client: client, session_id: "s1", ownership: :borrowed}
+
+    for {call, index} <-
+          Enum.with_index([
+            fn -> RexEx.Windows.create(client, "s1", RexEx.Layout.terminal()) end,
+            fn -> RexEx.Workspace.new_window(ws, RexEx.Layout.terminal()) end
+          ]) do
+      task = Task.async(call)
+      if index == 0, do: attach(conn, wire, "s1")
+      assert_receive {:request, ^wire, %{"method" => "session.new_window", "id" => id}}
+
+      deliver(conn, wire, [
+        response(id, %{"window_id" => "w-bad", "block_ids" => [""], "revision" => 2}, 1)
+      ])
+
+      assert {:error, %Error{kind: :invalid_response}} = Task.await(task)
+    end
+  end
+
   test "start/3 in an existing session closes only its window on cancel/1 and rejects stale epoch" do
     handler = fn
       "session.attach", %{"session_id" => sid}, state ->

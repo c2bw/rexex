@@ -8,8 +8,10 @@ defmodule RexEx.Windows do
   @spec create(RexEx.client(), String.t(), Layout.t(), keyword()) ::
           {:ok, Window.t()} | {:error, Error.t()}
   def create(client, session_id, layout, opts \\ []) do
-    with {:ok, window, _scope} <- create_scoped(client, session_id, layout, opts, []) do
-      {:ok, window}
+    case create_scoped(client, session_id, layout, opts, []) do
+      {:ok, window, _scope} -> {:ok, window}
+      {:error, error, _partial} -> {:error, error}
+      {:error, _error} = error -> error
     end
   end
 
@@ -34,7 +36,7 @@ defmodule RexEx.Windows do
 
       case Window.from_payload(session_id, result, scope) do
         {:ok, window} -> {:ok, window, scope}
-        {:error, _error} = error -> error
+        {:error, error} -> partial_window(error, result, scope)
       end
     end
   end
@@ -149,6 +151,11 @@ defmodule RexEx.Windows do
   end
 
   def transfer(_client, _sid, _wid, _destination, _opts), do: Error.result(:invalid_window)
+
+  defp partial_window(error, %{"window_id" => id}, scope) when id(id),
+    do: {:error, error, {:created_window, id, scope}}
+
+  defp partial_window(error, _result, _scope), do: {:error, error}
 
   defp operation(client, session_id, window_id, method) when id(session_id) and id(window_id) do
     Domain.attached(client, session_id, method, %{"window_id" => window_id}) |> Domain.revision()

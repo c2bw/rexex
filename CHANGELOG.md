@@ -9,6 +9,8 @@
 - A payload that cannot be encoded as JSON, such as one containing invalid UTF-8
   or an improper list, returns `:invalid_payload` without stopping the shared
   connection.
+- `RexEx.Exec.start/3` and `run/3` with `:session_id` close the window they
+  created when Rex returns a malformed block list for it.
 
 ## 0.1.2
 

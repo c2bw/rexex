@@ -349,6 +349,9 @@ defmodule RexEx.Exec do
                   )
               end
 
+            {:error, err, {:created_window, wid, scope}} ->
+              reconcile_partial_window(client, session_id, wid, scope, err, cleanup_timeout)
+
             {:error, _error} = error ->
               error
           end

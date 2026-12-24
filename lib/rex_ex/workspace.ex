@@ -249,6 +249,9 @@ defmodule RexEx.Workspace do
         if focus? and window.blocks != [], do: hd(window.blocks), else: workspace.active_target
 
       {:ok, %{workspace | windows: workspace.windows ++ [window], active_target: active}, window}
+    else
+      {:error, error, _partial} -> {:error, error}
+      {:error, _error} = error -> error
     end
   end
 
