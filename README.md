@@ -4,6 +4,8 @@ RexEx is an Elixir/OTP SDK for the Rex server API. It communicates directly
 with Rex over HTTP/1.1 WebSockets on a local Unix-domain socket and negotiates
 API revisions 30 and 31.
 
+Unofficial SDK for [Rex](https://www.superlogical.com/rex) by [Superlogical](https://www.superlogical.com/)
+
 ## Installation
 
 Add `rex_ex` to your list of dependencies in `mix.exs`:
